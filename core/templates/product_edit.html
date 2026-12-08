@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Product - BizNexa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+    }
+    .full-width {
+        grid-column: span 2;
+    }
+    @media (max-width: 600px) {
+        .form-grid { grid-template-columns: 1fr; }
+        .full-width { grid-column: span 1; }
+    }
+    .hint {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+    <div>
+        <h1>
+            <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            <span>Edit Product: {{ product.name }}</span>
+        </h1>
+        <p class="header-subtitle">Update product details, category, cost price, selling price, or stock</p>
+    </div>
+    <div class="header-actions">
+        <a href="{% url 'product_list' %}" class="btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span>Back to Products</span>
+        </a>
+    </div>
+</div>
+
+<div class="box" style="max-width: 780px;">
+    <form method="POST">
+        {% csrf_token %}
+        <div class="form-grid">
+            <div>
+                <label>Product Name *</label>
+                <input type="text" name="name" value="{{ product.name }}" required>
+            </div>
+
+            <div>
+                <label>SKU *</label>
+                <input type="text" name="sku" value="{{ product.sku }}" required>
+            </div>
+
+            <div>
+                <label>Category</label>
+                <select name="category">
+                    <option value="">-- No Category --</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if product.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label>Or Create New Category</label>
+                <input type="text" name="new_category" placeholder="Type new category name (optional)">
+                <div class="hint">If filled, creates and assigns this category.</div>
+            </div>
+
+            <div>
+                <label>Cost Price / Buy Price (৳) *</label>
+                <input type="number" name="cost_price" step="0.01" min="0" value="{{ product.cost_price }}" required>
+            </div>
+
+            <div>
+                <label>Selling Price (৳) *</label>
+                <input type="number" name="price" step="0.01" min="0" value="{{ product.price }}" required>
+            </div>
+
+            <div class="full-width">
+                <label>Stock Quantity *</label>
+                <input type="number" name="stock" min="0" value="{{ product.stock }}" required>
+            </div>
+
+            <div class="full-width">
+                <label>Description</label>
+                <textarea name="description" rows="3">{{ product.description|default:'' }}</textarea>
+            </div>
+
+            <div class="full-width" style="display: flex; justify-content: flex-end; gap: 10px;">
+                <a href="{% url 'product_list' %}" class="btn">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span>Update Product</span>
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

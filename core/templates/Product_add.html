@@ -1,49 +1,155 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Add Product - BizNexa</title>
-    <style>
-        body { font-family: Arial, sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .form-container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 350px; }
-        h2 { text-align: center; color: #333; margin-bottom: 20px; }
-        .form-group { margin-bottom: 15px; }
-        label { display: block; margin-bottom: 5px; color: #666; font-size: 14px; }
-        input[type="text"], input[type="number"], textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
-        button { width: 100%; padding: 12px; background-color: #007bff; border: none; color: white; border-radius: 4px; font-size: 16px; cursor: pointer; font-weight: bold; }
-        button:hover { background-color: #0056b3; }
-    </style>
-</head>
-<body>
+{% extends "base.html" %}
 
-<div class="form-container">
-    <h2>Add New Product</h2>
-    <form method="POST">
-        {% csrf_token %}
-        <div class="form-group">
-            <label>Product Name</label>
-            <input type="text" name="name" required>
-        </div>
-        <div class="form-group">
-            <label>SKU</label>
-            <input type="text" name="sku" required>
-        </div>
-        <div class="form-group">
-            <label>Price</label>
-            <input type="number" name="price" step="0.01" required>
-        </div>
-        <div class="form-group">
-            <label>Stock Quantity</label>
-            <input type="number" name="stock" required>
-        </div>
-        <div class="form-group">
-            <label>Description</label>
-            <textarea name="description" rows="3"></textarea>
-        </div>
-        <button type="submit">Add Product</button>
-    </form>
+{% block title %}Add Product - BizNexa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .layout-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 22px;
+        align-items: start;
+    }
+    @media (max-width: 960px) {
+        .layout-grid { grid-template-columns: 1fr; }
+    }
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+    }
+    .full-width {
+        grid-column: span 2;
+    }
+    @media (max-width: 600px) {
+        .form-grid { grid-template-columns: 1fr; }
+        .full-width { grid-column: span 1; }
+    }
+    .hint {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+    <div>
+        <h1>
+            <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>
+            <span>Add New Product</span>
+        </h1>
+        <p class="header-subtitle">Register a product with category, cost price, selling price, and stock</p>
+    </div>
+    <div class="header-actions">
+        <a href="{% url 'product_list' %}" class="btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span>Back to Products</span>
+        </a>
+    </div>
 </div>
 
-</body>
-</html>
+<div class="layout-grid">
+    <!-- Main Add Product Form -->
+    <div class="box">
+        <h3 class="box-title">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+            <span>Product Details</span>
+        </h3>
+
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_product">
+
+            <div class="form-grid">
+                <div>
+                    <label>Product Name *</label>
+                    <input type="text" name="name" value="{{ form_data.name|default:'' }}" placeholder="e.g. Wireless Mouse" required>
+                </div>
+
+                <div>
+                    <label>SKU *</label>
+                    <input type="text" name="sku" value="{{ form_data.sku|default:'' }}" placeholder="e.g. SKU-001" required>
+                </div>
+
+                <div>
+                    <label>Category</label>
+                    <select name="category">
+                        <option value="">-- Select Category --</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat.id }}" {% if selected_category_id == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label>Or Create New Category</label>
+                    <input type="text" name="new_category" placeholder="Type new category name (optional)">
+                    <div class="hint">If filled, creates and assigns this category automatically.</div>
+                </div>
+
+                <div>
+                    <label>Cost Price / Buy Price (৳) *</label>
+                    <input type="number" name="cost_price" step="0.01" min="0" value="{{ form_data.cost_price|default:'' }}" placeholder="0.00" required>
+                    <div class="hint">Used to calculate Profit &amp; Loss accurately.</div>
+                </div>
+
+                <div>
+                    <label>Selling Price (৳) *</label>
+                    <input type="number" name="price" step="0.01" min="0" value="{{ form_data.price|default:'' }}" placeholder="0.00" required>
+                </div>
+
+                <div class="full-width">
+                    <label>Stock Quantity *</label>
+                    <input type="number" name="stock" min="0" value="{{ form_data.stock|default:'0' }}" required>
+                </div>
+
+                <div class="full-width">
+                    <label>Description</label>
+                    <textarea name="description" rows="3" placeholder="Optional product details...">{{ form_data.description|default:'' }}</textarea>
+                </div>
+
+                <div class="full-width" style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <a href="{% url 'product_list' %}" class="btn">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                        <span>Save Product</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Quick Add Category Form -->
+    <div class="box">
+        <h3 class="box-title">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+            <span>Quick Add Category</span>
+        </h3>
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_category">
+            <div style="margin-bottom: 12px;">
+                <label>Category Name</label>
+                <input type="text" name="quick_category_name" placeholder="e.g. Electronics" required>
+            </div>
+            <button type="submit" class="btn btn-success" style="width: 100%; justify-content: center;">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Add Category</span>
+            </button>
+        </form>
+
+        <div style="margin-top: 18px; border-top: 1px solid #e2e8f0; padding-top: 14px;">
+            <div style="font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 8px;">Existing Categories ({{ categories|length }})</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                {% for cat in categories %}
+                    <span class="badge badge-cat">{{ cat.name }}</span>
+                {% empty %}
+                    <span style="font-size: 13px; color: #94a3b8;">No categories yet.</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Products - BizNexa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+    .stat-card {
+        background: white;
+        padding: 18px 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        border-left: 4px solid #2563eb;
+    }
+    .stat-card.orange { border-left-color: #f59e0b; }
+    .stat-card.green { border-left-color: #10b981; }
+    .stat-card h4 {
+        color: #64748b;
+        font-size: 12px;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+    }
+    .stat-card .val {
+        font-size: 24px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .filter-bar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 18px;
+        flex-wrap: wrap;
+    }
+    .filter-bar input { flex: 2; min-width: 200px; }
+    .filter-bar select { flex: 1; min-width: 170px; }
+    .actions-cell {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+    }
+    .stock-low { color: #dc2626; font-weight: 700; }
+    .stock-ok { color: #16a34a; font-weight: 600; }
+    .prod-desc { color: #64748b; font-size: 12px; margin-top: 2px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+    <div>
+        <h1>
+            <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>
+            <span>Products Inventory</span>
+        </h1>
+        <p class="header-subtitle">View, search, edit, and manage all products in your store</p>
+    </div>
+    <div class="header-actions">
+        <a href="{% url 'category' %}" class="btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+            <span>Manage Categories</span>
+        </a>
+        <a href="{% url 'product_add' %}" class="btn btn-primary">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Add Product</span>
+        </a>
+    </div>
+</div>
+
+<div class="stats-row">
+    <div class="stat-card">
+        <h4>Total Products</h4>
+        <div class="val">{{ total_products }}</div>
+    </div>
+    <div class="stat-card green">
+        <h4>Total Stock Units</h4>
+        <div class="val">{{ total_stock_units }}</div>
+    </div>
+    <div class="stat-card orange">
+        <h4>Low Stock Items (&le; 5)</h4>
+        <div class="val">{{ low_stock_count }}</div>
+    </div>
+</div>
+
+<div class="box">
+    <form method="GET" class="filter-bar">
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Search by product name or SKU...">
+        <select name="category">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+                <option value="{{ cat.id }}" {% if category_filter == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-success">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Search</span>
+        </button>
+        <a href="{% url 'product_list' %}" class="btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            <span>Reset</span>
+        </a>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>SKU</th>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Buy Price</th>
+                <th>Sell Price</th>
+                <th>Unit Margin</th>
+                <th>Stock</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in products %}
+            <tr>
+                <td><strong>{{ p.sku }}</strong></td>
+                <td>
+                    <strong>{{ p.name }}</strong>
+                    {% if p.description %}
+                        <div class="prod-desc">{{ p.description|truncatechars:60 }}</div>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if p.category %}
+                        <span class="badge badge-cat">{{ p.category.name }}</span>
+                    {% else %}
+                        <span class="badge badge-muted">Uncategorized</span>
+                    {% endif %}
+                </td>
+                <td>৳ {{ p.cost_price }}</td>
+                <td>৳ {{ p.price }}</td>
+                <td style="color: {% if p.unit_profit >= 0 %}#16a34a{% else %}#dc2626{% endif %}; font-weight: 600;">
+                    ৳ {{ p.unit_profit }}
+                </td>
+                <td class="{% if p.stock <= 5 %}stock-low{% else %}stock-ok{% endif %}">
+                    {{ p.stock }} pcs
+                </td>
+                <td>
+                    <div class="actions-cell">
+                        <a href="{% url 'product_edit' p.id %}" class="btn btn-primary btn-sm" title="Edit product">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                            <span>Edit</span>
+                        </a>
+                        <form method="POST" action="{% url 'product_delete' p.id %}" onsubmit="return confirm('Delete product {{ p.name|escapejs }}?');" style="margin: 0;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm" title="Delete product">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            </button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" style="text-align: center; color: #64748b; padding: 28px;">
+                    No products found. <a href="{% url 'product_add' %}" style="color: #2563eb; font-weight: 600;">Add your first product</a>.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
