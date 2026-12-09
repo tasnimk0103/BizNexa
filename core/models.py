@@ -174,7 +174,9 @@ class Expense(models.Model):
     def __str__(self):
         return self.title
 
-#11.class Payment(models.Model):
+
+# 11. Payment Model
+class Payment(models.Model):
     business = models.ForeignKey(
         Business,
         on_delete=models.CASCADE
@@ -183,7 +185,8 @@ class Expense(models.Model):
         Sale,
         on_delete=models.SET_NULL,
         null=True,
-        blank=True
+        blank=True,
+        related_name="payments"
     )
     amount = models.DecimalField(
         max_digits=10,

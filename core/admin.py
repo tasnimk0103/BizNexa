@@ -12,6 +12,7 @@ from .models import (
     SaleItem,
     StockMovement,
     Expense,
+    Payment,
 )
 
 admin.site.register(Business)
@@ -25,3 +26,4 @@ admin.site.register(Sale)
 admin.site.register(SaleItem)
 admin.site.register(StockMovement)
 admin.site.register(Expense)
+admin.site.register(Payment)
