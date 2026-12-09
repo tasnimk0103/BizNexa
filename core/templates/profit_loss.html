@@ -70,6 +70,14 @@
         <h4>Total Product Cost</h4>
         <div class="val">৳ {{ total_cost }}</div>
     </div>
+    <div class="sum-box" style="border-color: #8b5cf6;">
+        <h4>Gross Profit</h4>
+        <div class="val">৳ {{ gross_profit }}</div>
+    </div>
+    <div class="sum-box" style="border-color: #ef4444;">
+        <h4>Operating Expenses</h4>
+        <div class="val">৳ {{ total_expenses }}</div>
+    </div>
     <div class="sum-box" style="border-color: {% if net_profit >= 0 %}#10b981{% else %}#ef4444{% endif %};">
         <h4>Net Profit / Loss</h4>
         <div class="val" style="color: {% if net_profit >= 0 %}#16a34a{% else %}#dc2626{% endif %};">

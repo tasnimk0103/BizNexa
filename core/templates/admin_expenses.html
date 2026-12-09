@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Expenses - Admin - BizNexa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr auto;
+        gap: 12px;
+        align-items: end;
+    }
+    .search-bar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+    .search-bar input { flex: 1; }
+    @media (max-width: 800px) {
+        .form-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+    <div>
+        <h1>
+            <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+            <span>Expense Management</span>
+        </h1>
+        <p class="header-subtitle">Track operating expenses (rent, utilities, salaries) factored into Net Profit</p>
+    </div>
+    <div class="header-actions">
+        <a href="{% url 'profit_loss' %}" class="btn btn-primary">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+            <span>View Profit &amp; Loss</span>
+        </a>
+    </div>
+</div>
+
+<div class="box">
+    <h3 class="box-title">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>Record New Expense</span>
+    </h3>
+    <form method="POST" class="form-grid">
+        {% csrf_token %}
+        <div>
+            <label>Expense Title *</label>
+            <input type="text" name="title" placeholder="e.g. Shop Rent, Electricity Bill" required>
+        </div>
+        <div>
+            <label>Amount (৳) *</label>
+            <input type="number" step="0.01" min="0.01" name="amount" placeholder="0.00" required>
+        </div>
+        <div>
+            <label>Business</label>
+            <select name="business">
+                {% for b in businesses %}
+                    <option value="{{ b.id }}">{{ b.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Save Expense</span>
+        </button>
+    </form>
+</div>
+
+<div class="box">
+    <h3 class="box-title">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span>All Expenses (Total: ৳ {{ total_expenses }})</span>
+    </h3>
+
+    <form method="GET" class="search-bar">
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Search expenses by title...">
+        <button type="submit" class="btn btn-success">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Search</span>
+        </button>
+        <a href="{% url 'admin_expenses' %}" class="btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            <span>Reset</span>
+        </a>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Title</th>
+                <th>Business</th>
+                <th>Amount</th>
+                <th>Date</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in expenses %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td><strong>{{ e.title }}</strong></td>
+                <td>{{ e.business.name }}</td>
+                <td style="color: #dc2626; font-weight: 600;">৳ {{ e.amount }}</td>
+                <td>{{ e.date|date:"d M, Y" }}</td>
+                <td>
+                    <form method="POST" action="{% url 'admin_expense_delete' e.id %}" onsubmit="return confirm('Delete expense {{ e.title|escapejs }}?');" style="margin: 0;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger btn-sm" title="Delete expense">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align: center; color: #64748b;">No expenses recorded yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

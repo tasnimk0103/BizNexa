@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - BizNexa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 18px;
+        margin-bottom: 26px;
+    }
+    .card {
+        background: white;
+        padding: 20px;
+        border-radius: 12px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        border-left: 5px solid #2563eb;
+    }
+    .card.green { border-left-color: #10b981; }
+    .card.red { border-left-color: #ef4444; }
+    .card.orange { border-left-color: #f59e0b; }
+    .card.purple { border-left-color: #8b5cf6; }
+    .card h3 {
+        color: #64748b;
+        font-size: 12px;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+    }
+    .card .value {
+        font-size: 26px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .grid-tables {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+    @media (max-width: 900px) {
+        .grid-tables { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+    <div>
+        <h1>
+            <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Admin Control Panel</span>
+        </h1>
+        <p class="header-subtitle">Manage businesses, expenses, stock audits, users, and financial profit &amp; loss</p>
+    </div>
+    <div class="header-actions">
+        <a href="{% url 'admin_expenses' %}" class="btn btn-primary">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Add Expense</span>
+        </a>
+        <a href="{% url 'admin_users' %}" class="btn btn-success">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+            <span>Manage Users</span>
+        </a>
+    </div>
+</div>
+
+<div class="cards">
+    <div class="card green">
+        <h3>Sales Revenue</h3>
+        <div class="value">৳ {{ total_revenue }}</div>
+    </div>
+    <div class="card red">
+        <h3>Total Expenses</h3>
+        <div class="value">৳ {{ total_expenses }}</div>
+    </div>
+    <div class="card {% if net_profit >= 0 %}green{% else %}red{% endif %}">
+        <h3>Net Profit</h3>
+        <div class="value">৳ {{ net_profit }}</div>
+    </div>
+    <div class="card orange">
+        <h3>Total Purchases</h3>
+        <div class="value">৳ {{ total_purchases }}</div>
+    </div>
+    <div class="card purple">
+        <h3>Users (Admin / Staff)</h3>
+        <div class="value">{{ total_users }} <span style="font-size: 13px; color: #64748b; font-weight: 500;">({{ admin_users }} / {{ staff_users }})</span></div>
+    </div>
+    <div class="card">
+        <h3>Businesses &amp; Suppliers</h3>
+        <div class="value">{{ total_businesses }} / {{ total_suppliers }}</div>
+    </div>
+</div>
+
+<div class="grid-tables">
+    <div class="box">
+        <h3 class="box-title">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+            <span>Recent Expenses</span>
+        </h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Business</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for exp in recent_expenses %}
+                <tr>
+                    <td><strong>{{ exp.title }}</strong></td>
+                    <td>{{ exp.business.name }}</td>
+                    <td style="color: #dc2626; font-weight: 600;">৳ {{ exp.amount }}</td>
+                    <td>{{ exp.date|date:"d M, Y" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align: center; color: #64748b;">No expenses recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="box">
+        <h3 class="box-title">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            <span>Recent Stock Movements</span>
+        </h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Type</th>
+                    <th>Qty</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in recent_movements %}
+                <tr>
+                    <td><strong>{{ m.product.name }}</strong></td>
+                    <td>
+                        {% if m.movement_type == 'IN' %}
+                            <span class="badge badge-paid">IN</span>
+                        {% else %}
+                            <span class="badge badge-due">OUT</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ m.quantity }} pcs</td>
+                    <td>{{ m.date|date:"d M, Y" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align: center; color: #64748b;">No stock movements logged yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
