@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
@@ -9,7 +10,37 @@ from django.db.models import Count, F, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from .models import Business, Category, Customer, Product, Sale, SaleItem
+from .models import (
+    Business,
+    Category,
+    Customer,
+    Expense,
+    Payment,
+    Product,
+    Purchase,
+    PurchaseItem,
+    Sale,
+    SaleItem,
+    StockMovement,
+    Supplier,
+)
+
+
+def _is_admin(user):
+    return user.is_authenticated and (user.is_staff or user.is_superuser)
+
+
+def admin_required(view_func):
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect("login")
+        if not _is_admin(request.user):
+            messages.error(request, "Access denied. Admin privileges required.")
+            return redirect("dashboard")
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
 
 
 def _get_or_create_business(user):
@@ -47,15 +78,21 @@ def _resolve_category(request, business):
     return None
 
 
+def _post_login_redirect(user):
+    if _is_admin(user):
+        return redirect("admin_dashboard")
+    return redirect("dashboard")
+
+
 def home_view(request):
     if request.user.is_authenticated:
-        return redirect("dashboard")
+        return _post_login_redirect(request.user)
     return redirect("login")
 
 
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect("dashboard")
+        return _post_login_redirect(request.user)
 
     if request.method == "POST":
         username = request.POST.get("username")
@@ -64,7 +101,7 @@ def login_view(request):
         user = authenticate(request, username=username, password=password)
         if user is not None:
             login(request, user)
-            return redirect("dashboard")
+            return _post_login_redirect(user)
         messages.error(request, "Invalid username or password")
 
     return render(request, "login.html")
@@ -72,7 +109,7 @@ def login_view(request):
 
 def register_view(request):
     if request.user.is_authenticated:
-        return redirect("dashboard")
+        return _post_login_redirect(request.user)
 
     if request.method == "POST":
         username = request.POST.get("username", "").strip()
@@ -97,6 +134,10 @@ def logout_view(request):
     logout(request)
     return redirect("login")
 
+
+# -------------------------
+# Store Operations (All Roles)
+# -------------------------
 
 @login_required(login_url="login")
 def dashboard_view(request):
@@ -232,7 +273,7 @@ def product_add_view(request):
             messages.error(request, "Cost price, selling price, and stock must be non-negative.")
         else:
             try:
-                Product.objects.create(
+                product = Product.objects.create(
                     category=category,
                     name=name,
                     sku=sku,
@@ -241,6 +282,13 @@ def product_add_view(request):
                     stock=stock,
                     description=description,
                 )
+                if stock > 0:
+                    StockMovement.objects.create(
+                        business=business,
+                        product=product,
+                        quantity=stock,
+                        movement_type="IN",
+                    )
                 messages.success(request, f"Product '{name}' added successfully.")
                 return redirect("product_list")
             except IntegrityError:
@@ -354,6 +402,124 @@ def category_delete_view(request, category_id):
 
 
 @login_required(login_url="login")
+def supplier_view(request):
+    business = _get_or_create_business(request.user)
+
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        phone = request.POST.get("phone", "").strip()
+        if not name:
+            messages.error(request, "Supplier name is required.")
+        else:
+            Supplier.objects.create(business=business, name=name, phone=phone)
+            messages.success(request, f"Supplier '{name}' added.")
+        return redirect("supplier")
+
+    search_query = request.GET.get("q", "").strip()
+    suppliers = Supplier.objects.annotate(purchase_count=Count("purchase")).order_by("name")
+    if search_query:
+        suppliers = suppliers.filter(
+            Q(name__icontains=search_query) | Q(phone__icontains=search_query)
+        )
+
+    return render(
+        request,
+        "supplier.html",
+        {
+            "suppliers": suppliers,
+            "search_query": search_query,
+        },
+    )
+
+
+@login_required(login_url="login")
+def supplier_delete_view(request, supplier_id):
+    if request.method == "POST":
+        supplier = get_object_or_404(Supplier, id=supplier_id)
+        name = supplier.name
+        supplier.delete()
+        messages.success(request, f"Supplier '{name}' deleted.")
+    return redirect("supplier")
+
+
+@login_required(login_url="login")
+def purchase_view(request):
+    business = _get_or_create_business(request.user)
+    suppliers = Supplier.objects.all().order_by("name")
+    products = Product.objects.all().order_by("name")
+
+    if request.method == "POST":
+        supplier_id = request.POST.get("supplier")
+        product_id = request.POST.get("product")
+        quantity = _parse_int(request.POST.get("quantity"), 0)
+        unit_cost = _parse_decimal(request.POST.get("price"), Decimal("0"))
+
+        product = get_object_or_404(Product, id=product_id)
+        supplier = Supplier.objects.filter(id=supplier_id).first() if supplier_id else None
+
+        if quantity <= 0:
+            messages.error(request, "Quantity must be at least 1.")
+        elif unit_cost < 0:
+            messages.error(request, "Unit cost price cannot be negative.")
+        else:
+            total = unit_cost * quantity
+            purchase = Purchase.objects.create(
+                business=business,
+                supplier=supplier,
+                total_amount=total,
+            )
+            PurchaseItem.objects.create(
+                purchase=purchase,
+                product=product,
+                quantity=quantity,
+                price=unit_cost,
+            )
+            product.stock += quantity
+            if unit_cost > 0:
+                product.cost_price = unit_cost
+            product.save()
+
+            StockMovement.objects.create(
+                business=business,
+                product=product,
+                quantity=quantity,
+                movement_type="IN",
+            )
+            messages.success(
+                request,
+                f"Purchase #{purchase.id} recorded! Added {quantity} pcs of '{product.name}' to stock.",
+            )
+        return redirect("purchase")
+
+    search_query = request.GET.get("q", "").strip()
+    purchases = (
+        Purchase.objects.select_related("supplier")
+        .prefetch_related("items__product")
+        .all()
+        .order_by("-date")
+    )
+    if search_query:
+        purchases = purchases.filter(
+            Q(supplier__name__icontains=search_query)
+            | Q(items__product__name__icontains=search_query)
+        ).distinct()
+
+    total_purchases_amount = purchases.aggregate(total=Sum("total_amount"))["total"] or 0
+
+    return render(
+        request,
+        "purchase.html",
+        {
+            "suppliers": suppliers,
+            "products": products,
+            "purchases": purchases,
+            "search_query": search_query,
+            "total_purchases_amount": total_purchases_amount,
+        },
+    )
+
+
+@login_required(login_url="login")
 def customer_view(request):
     business = _get_or_create_business(request.user)
     if request.method == "POST":
@@ -394,6 +560,7 @@ def sales_view(request):
         product_id = request.POST.get("product")
         quantity = _parse_int(request.POST.get("quantity"), 0)
         paid_amount = _parse_decimal(request.POST.get("paid_amount"), Decimal("0"))
+        payment_method = request.POST.get("payment_method", "Cash").strip() or "Cash"
 
         product = get_object_or_404(Product, id=product_id)
         customer = Customer.objects.filter(id=customer_id).first() if customer_id else None
@@ -416,6 +583,21 @@ def sales_view(request):
             )
             product.stock -= quantity
             product.save()
+
+            StockMovement.objects.create(
+                business=business,
+                product=product,
+                quantity=quantity,
+                movement_type="OUT",
+            )
+
+            if paid_amount > 0:
+                Payment.objects.create(
+                    business=business,
+                    sale=sale,
+                    amount=paid_amount,
+                    payment_method=payment_method,
+                )
 
             messages.success(request, f"Sale completed! Paid: {paid_amount}, Due: {sale.due_amount}")
         else:
@@ -453,15 +635,22 @@ def pay_due_view(request, sale_id):
     if request.method == "POST":
         sale = get_object_or_404(Sale, id=sale_id)
         amount_input = request.POST.get("due_pay_amount")
+        payment_method = request.POST.get("payment_method", "Cash").strip() or "Cash"
 
         if amount_input:
             pay_amount = _parse_decimal(amount_input, Decimal("0"))
             if 0 < pay_amount <= sale.due_amount:
                 sale.paid_amount += pay_amount
                 sale.save()
+                Payment.objects.create(
+                    business=sale.business,
+                    sale=sale,
+                    amount=pay_amount,
+                    payment_method=payment_method,
+                )
                 messages.success(
                     request,
-                    f"Received {pay_amount} Tk for Invoice #{sale.id}. Remaining due: {sale.due_amount} Tk.",
+                    f"Received {pay_amount} Tk ({payment_method}) for Invoice #{sale.id}. Remaining due: {sale.due_amount} Tk.",
                 )
             else:
                 messages.error(
@@ -470,6 +659,33 @@ def pay_due_view(request, sale_id):
                 )
 
     return redirect("sales")
+
+
+@login_required(login_url="login")
+def payment_list_view(request):
+    search_query = request.GET.get("q", "").strip()
+    method_filter = request.GET.get("method", "").strip()
+
+    payments = Payment.objects.select_related("sale", "sale__customer", "business").all().order_by("-date")
+    if search_query:
+        payments = payments.filter(
+            Q(sale__customer__name__icontains=search_query) | Q(sale__id__icontains=search_query)
+        )
+    if method_filter:
+        payments = payments.filter(payment_method__iexact=method_filter)
+
+    total_received = payments.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+    return render(
+        request,
+        "payments.html",
+        {
+            "payments": payments,
+            "search_query": search_query,
+            "method_filter": method_filter,
+            "total_received": total_received,
+        },
+    )
 
 
 @login_required(login_url="login")
@@ -498,7 +714,250 @@ def sales_report_view(request):
     return render(request, "sales_report.html", context)
 
 
-@login_required(login_url="login")
+# -------------------------
+# Admin-Only Views
+# -------------------------
+
+@admin_required
+def admin_dashboard_view(request):
+    total_users = User.objects.count()
+    admin_users = User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)).count()
+    staff_users = total_users - admin_users
+    total_businesses = Business.objects.count()
+    total_suppliers = Supplier.objects.count()
+    total_purchases = Purchase.objects.aggregate(total=Sum("total_amount"))["total"] or Decimal("0")
+    total_expenses = Expense.objects.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+
+    sale_items = SaleItem.objects.select_related("product").all()
+    total_revenue = sum((item.price * item.quantity for item in sale_items), Decimal("0"))
+    total_cogs = sum((item.product.cost_price * item.quantity for item in sale_items), Decimal("0"))
+    net_profit = total_revenue - total_cogs - total_expenses
+
+    recent_expenses = Expense.objects.select_related("business").order_by("-id")[:5]
+    recent_movements = StockMovement.objects.select_related("product", "business").order_by("-date")[:5]
+
+    return render(
+        request,
+        "admin_dashboard.html",
+        {
+            "total_users": total_users,
+            "admin_users": admin_users,
+            "staff_users": staff_users,
+            "total_businesses": total_businesses,
+            "total_suppliers": total_suppliers,
+            "total_purchases": total_purchases,
+            "total_expenses": total_expenses,
+            "total_revenue": total_revenue,
+            "net_profit": net_profit,
+            "recent_expenses": recent_expenses,
+            "recent_movements": recent_movements,
+        },
+    )
+
+
+@admin_required
+def admin_business_view(request):
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        phone = request.POST.get("phone", "").strip()
+        address = request.POST.get("address", "").strip()
+        owner_id = request.POST.get("owner")
+        owner = User.objects.filter(id=owner_id).first() if owner_id else request.user
+
+        if not name:
+            messages.error(request, "Business name is required.")
+        else:
+            Business.objects.create(
+                owner=owner,
+                name=name,
+                phone=phone,
+                address=address,
+            )
+            messages.success(request, f"Business '{name}' created.")
+        return redirect("admin_businesses")
+
+    businesses = Business.objects.select_related("owner").all().order_by("id")
+    users = User.objects.all().order_by("username")
+    return render(
+        request,
+        "admin_businesses.html",
+        {
+            "businesses": businesses,
+            "users": users,
+        },
+    )
+
+
+@admin_required
+def admin_business_delete_view(request, business_id):
+    if request.method == "POST":
+        business = get_object_or_404(Business, id=business_id)
+        name = business.name
+        business.delete()
+        messages.success(request, f"Business '{name}' deleted.")
+    return redirect("admin_businesses")
+
+
+@admin_required
+def admin_expense_view(request):
+    default_business = _get_or_create_business(request.user)
+
+    if request.method == "POST":
+        title = request.POST.get("title", "").strip()
+        amount = _parse_decimal(request.POST.get("amount"), Decimal("0"))
+        business_id = request.POST.get("business")
+        business = Business.objects.filter(id=business_id).first() if business_id else default_business
+
+        if not title:
+            messages.error(request, "Expense title is required.")
+        elif amount <= 0:
+            messages.error(request, "Expense amount must be greater than 0.")
+        else:
+            Expense.objects.create(business=business, title=title, amount=amount)
+            messages.success(request, f"Expense '{title}' (৳{amount}) recorded.")
+        return redirect("admin_expenses")
+
+    search_query = request.GET.get("q", "").strip()
+    expenses = Expense.objects.select_related("business").all().order_by("-date", "-id")
+    if search_query:
+        expenses = expenses.filter(title__icontains=search_query)
+
+    total_expenses = expenses.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    businesses = Business.objects.all().order_by("name")
+
+    return render(
+        request,
+        "admin_expenses.html",
+        {
+            "expenses": expenses,
+            "businesses": businesses,
+            "total_expenses": total_expenses,
+            "search_query": search_query,
+        },
+    )
+
+
+@admin_required
+def admin_expense_delete_view(request, expense_id):
+    if request.method == "POST":
+        expense = get_object_or_404(Expense, id=expense_id)
+        title = expense.title
+        expense.delete()
+        messages.success(request, f"Expense '{title}' deleted.")
+    return redirect("admin_expenses")
+
+
+@admin_required
+def admin_stock_movement_view(request):
+    business = _get_or_create_business(request.user)
+
+    if request.method == "POST":
+        product_id = request.POST.get("product")
+        movement_type = request.POST.get("movement_type", "IN")
+        quantity = _parse_int(request.POST.get("quantity"), 0)
+        product = get_object_or_404(Product, id=product_id)
+
+        if quantity <= 0:
+            messages.error(request, "Quantity must be greater than 0.")
+        elif movement_type == "OUT" and product.stock < quantity:
+            messages.error(request, f"Insufficient stock for '{product.name}'. Available: {product.stock}.")
+        else:
+            if movement_type == "IN":
+                product.stock += quantity
+            else:
+                movement_type = "OUT"
+                product.stock -= quantity
+            product.save()
+
+            StockMovement.objects.create(
+                business=business,
+                product=product,
+                quantity=quantity,
+                movement_type=movement_type,
+            )
+            messages.success(request, f"Recorded {movement_type} movement of {quantity} pcs for '{product.name}'.")
+        return redirect("admin_stock_movements")
+
+    movement_filter = request.GET.get("type", "").strip()
+    movements = StockMovement.objects.select_related("product", "business").all().order_by("-date")
+    if movement_filter in ("IN", "OUT"):
+        movements = movements.filter(movement_type=movement_filter)
+
+    products = Product.objects.all().order_by("name")
+    return render(
+        request,
+        "admin_stock_movements.html",
+        {
+            "movements": movements,
+            "products": products,
+            "movement_filter": movement_filter,
+        },
+    )
+
+
+@admin_required
+def admin_users_view(request):
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+        email = request.POST.get("email", "").strip()
+        role = request.POST.get("role", "non_admin")
+
+        if not username or not password:
+            messages.error(request, "Username and password are required.")
+        elif User.objects.filter(username__iexact=username).exists():
+            messages.error(request, f"Username '{username}' already exists.")
+        else:
+            is_admin_role = role == "admin"
+            user = User.objects.create_user(username=username, email=email, password=password)
+            if is_admin_role:
+                user.is_staff = True
+                user.is_superuser = True
+                user.save()
+            role_label = "Admin" if is_admin_role else "Non-Admin (Staff)"
+            messages.success(request, f"User '{username}' created with role {role_label}.")
+        return redirect("admin_users")
+
+    users = User.objects.all().order_by("-is_staff", "username")
+    return render(
+        request,
+        "admin_users.html",
+        {
+            "users": users,
+        },
+    )
+
+
+@admin_required
+def admin_user_toggle_role_view(request, user_id):
+    if request.method == "POST":
+        target = get_object_or_404(User, id=user_id)
+        if target == request.user:
+            messages.error(request, "You cannot change your own role.")
+        else:
+            make_admin = not (target.is_staff or target.is_superuser)
+            target.is_staff = make_admin
+            target.is_superuser = make_admin
+            target.save()
+            role_label = "Admin" if make_admin else "Non-Admin (Staff)"
+            messages.success(request, f"Updated '{target.username}' to {role_label}.")
+    return redirect("admin_users")
+
+
+@admin_required
+def admin_user_delete_view(request, user_id):
+    if request.method == "POST":
+        target = get_object_or_404(User, id=user_id)
+        if target == request.user:
+            messages.error(request, "You cannot delete your own account.")
+        else:
+            username = target.username
+            target.delete()
+            messages.success(request, f"User '{username}' deleted.")
+    return redirect("admin_users")
+
+
+@admin_required
 def profit_loss_view(request):
     sale_items = SaleItem.objects.select_related("product", "sale").all().order_by("-sale__date")
 
@@ -533,12 +992,16 @@ def profit_loss_view(request):
             }
         )
 
-    net_profit = total_revenue - total_cost
+    gross_profit = total_revenue - total_cost
+    total_expenses = Expense.objects.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    net_profit = gross_profit - total_expenses
 
     context = {
         "report_items": report_items,
         "total_revenue": total_revenue,
         "total_cost": total_cost,
+        "gross_profit": gross_profit,
+        "total_expenses": total_expenses,
         "net_profit": net_profit,
         "has_zero_cost": has_zero_cost,
     }
