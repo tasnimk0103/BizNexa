@@ -1,80 +1,96 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Sales & Billing - BizNexa</title>
-    <style>
-        body { font-family: 'Segoe UI', sans-serif; background: #f1f5f9; margin: 0; padding: 30px; color: #1e293b; }
-        .container { max-width: 1050px; margin: auto; background: white; padding: 25px 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
-        .top-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #f1f5f9; padding-bottom: 15px; margin-bottom: 20px; }
-        .btn { padding: 9px 15px; border-radius: 6px; text-decoration: none; color: white; background: #475569; font-size: 14px; border: none; cursor: pointer; }
-        .btn-primary { background: #2563eb; }
-        .btn-success { background: #16a34a; }
-        .btn-sm { padding: 6px 10px; font-size: 12px; }
-        .alert { padding: 12px; background: #dcfce7; color: #166534; border-radius: 6px; margin-bottom: 15px; font-weight: 500; }
-        .card-box { background: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 25px; }
-        .form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-items: end; }
-        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #475569; }
-        input, select { width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
-        .filter-bar { display: flex; gap: 10px; margin-bottom: 15px; }
-        .filter-bar input { flex: 2; }
-        .filter-bar select { flex: 1; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 12px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px; }
-        th { background: #0f172a; color: white; }
-        .badge-paid { background: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 4px; font-weight: 600; font-size: 12px; }
-        .badge-due { background: #fee2e2; color: #991b1b; padding: 4px 8px; border-radius: 4px; font-weight: 600; font-size: 12px; }
-    </style>
-</head>
-<body>
-<div class="container">
-    <div class="top-bar">
-        <h2>🧾 Sales & Billing</h2>
-        <a href="{% url 'dashboard' %}" class="btn">← Back to Dashboard</a>
+{% extends "base.html" %}
+
+{% block title %}Sales & Billing - BizNexa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        align-items: end;
+    }
+    .filter-bar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 15px;
+        flex-wrap: wrap;
+    }
+    .filter-bar input { flex: 2; min-width: 180px; }
+    .filter-bar select { flex: 1; min-width: 150px; }
+    @media (max-width: 800px) {
+        .form-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 520px) {
+        .form-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+    <div>
+        <h1>
+            <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>
+            <span>Sales &amp; Billing</span>
+        </h1>
+        <p class="header-subtitle">Create new sales invoices and manage due payments</p>
     </div>
-
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert">{{ message }}</div>
-        {% endfor %}
-    {% endif %}
-
-    <div class="card-box">
-        <h4 style="margin-top: 0;">Create New Sale</h4>
-        <form method="POST" class="form-grid">
-            {% csrf_token %}
-            <div>
-                <label>Customer</label>
-                <select name="customer">
-                    <option value="">-- Walk-in Customer --</option>
-                    {% for c in customers %}
-                        <option value="{{ c.id }}">{{ c.name }} ({{ c.phone }})</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div>
-                <label>Product</label>
-                <select name="product" required>
-                    {% for p in products %}
-                        <option value="{{ p.id }}">{{ p.name }} (৳{{ p.price }} | Stock: {{ p.stock }})</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div>
-                <label>Quantity</label>
-                <input type="number" name="quantity" min="1" value="1" required>
-            </div>
-            <div>
-                <label>Paid Amount (৳)</label>
-                <input type="number" step="0.01" name="paid_amount" min="0" value="0" required>
-            </div>
-            <div style="grid-column: span 4; text-align: right; margin-top: 5px;">
-                <button type="submit" class="btn btn-primary">✓ Complete Sale</button>
-            </div>
-        </form>
+    <div class="header-actions">
+        <a href="{% url 'dashboard' %}" class="btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span>Back to Dashboard</span>
+        </a>
     </div>
+</div>
 
-    <h4>Recent Sales (Invoices)</h4>
+<div class="box">
+    <h3 class="box-title">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+        <span>Create New Sale</span>
+    </h3>
+    <form method="POST" class="form-grid">
+        {% csrf_token %}
+        <div>
+            <label>Customer</label>
+            <select name="customer">
+                <option value="">-- Walk-in Customer --</option>
+                {% for c in customers %}
+                    <option value="{{ c.id }}">{{ c.name }} ({{ c.phone }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label>Product *</label>
+            <select name="product" required>
+                {% for p in products %}
+                    <option value="{{ p.id }}">{{ p.name }} (৳{{ p.price }} | Stock: {{ p.stock }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label>Quantity *</label>
+            <input type="number" name="quantity" min="1" value="1" required>
+        </div>
+        <div>
+            <label>Paid Amount (৳)</label>
+            <input type="number" step="0.01" name="paid_amount" min="0" value="0" required>
+        </div>
+        <div style="grid-column: 1 / -1; text-align: right; margin-top: 4px;">
+            <button type="submit" class="btn btn-primary">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Complete Sale</span>
+            </button>
+        </div>
+    </form>
+</div>
+
+<div class="box">
+    <h3 class="box-title">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span>Recent Sales (Invoices)</span>
+    </h3>
+
     <form method="GET" class="filter-bar">
         <input type="text" name="q" value="{{ search_query }}" placeholder="Search by customer name...">
         <select name="status">
@@ -82,8 +98,14 @@
             <option value="paid" {% if payment_status == 'paid' %}selected{% endif %}>Paid Full</option>
             <option value="due" {% if payment_status == 'due' %}selected{% endif %}>Due Only</option>
         </select>
-        <button type="submit" class="btn btn-success">Filter</button>
-        <a href="{% url 'sales' %}" class="btn">Reset</a>
+        <button type="submit" class="btn btn-success">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            <span>Filter</span>
+        </button>
+        <a href="{% url 'sales' %}" class="btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            <span>Reset</span>
+        </a>
     </form>
 
     <table>
@@ -109,13 +131,13 @@
                 <td>{{ s.date|date:"d M, Y" }}</td>
                 <td>
                     {% if s.due_amount > 0 %}
-                        <form method="POST" action="{% url 'pay_due' s.id %}" style="display: flex; gap: 5px;">
+                        <form method="POST" action="{% url 'pay_due' s.id %}" style="display: flex; gap: 6px; align-items: center;">
                             {% csrf_token %}
-                            <input type="number" step="0.01" name="due_pay_amount" min="1" max="{{ s.due_amount }}" placeholder="Amount" required style="width: 90px; padding: 5px;">
+                            <input type="number" step="0.01" name="due_pay_amount" min="1" max="{{ s.due_amount }}" placeholder="Amount" required style="width: 100px; padding: 5px 8px;">
                             <button type="submit" class="btn btn-primary btn-sm">Pay Due</button>
                         </form>
                     {% else %}
-                        <span class="badge-paid">Paid Full</span>
+                        <span class="badge badge-paid">Paid Full</span>
                     {% endif %}
                 </td>
             </tr>
@@ -125,5 +147,4 @@
         </tbody>
     </table>
 </div>
-</body>
-</html>
+{% endblock %}
