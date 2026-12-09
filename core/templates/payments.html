@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Payments - BizNexa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .filter-bar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+    }
+    .filter-bar input { flex: 2; min-width: 180px; }
+    .filter-bar select { flex: 1; min-width: 150px; }
+    .summary-card {
+        background: white;
+        padding: 18px 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        border-left: 5px solid #10b981;
+        margin-bottom: 22px;
+        max-width: 320px;
+    }
+    .summary-card h4 {
+        color: #64748b;
+        font-size: 12px;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+    }
+    .summary-card .val {
+        font-size: 24px;
+        font-weight: 700;
+        color: #16a34a;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+    <div>
+        <h1>
+            <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+            <span>Customer Payments</span>
+        </h1>
+        <p class="header-subtitle">Audit log of all payments received from sales and due collections</p>
+    </div>
+    <div class="header-actions">
+        <a href="{% url 'sales' %}" class="btn btn-primary">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Sales &amp; Billing</span>
+        </a>
+    </div>
+</div>
+
+<div class="summary-card">
+    <h4>Total Payments Received</h4>
+    <div class="val">৳ {{ total_received }}</div>
+</div>
+
+<div class="box">
+    <form method="GET" class="filter-bar">
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Search by customer name or invoice #...">
+        <select name="method">
+            <option value="">All Payment Methods</option>
+            <option value="Cash" {% if method_filter == 'Cash' %}selected{% endif %}>Cash</option>
+            <option value="Card" {% if method_filter == 'Card' %}selected{% endif %}>Card</option>
+            <option value="Mobile Banking" {% if method_filter == 'Mobile Banking' %}selected{% endif %}>Mobile Banking</option>
+            <option value="Bank Transfer" {% if method_filter == 'Bank Transfer' %}selected{% endif %}>Bank Transfer</option>
+        </select>
+        <button type="submit" class="btn btn-success">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+            <span>Filter</span>
+        </button>
+        <a href="{% url 'payments' %}" class="btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            <span>Reset</span>
+        </a>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Payment #</th>
+                <th>Invoice</th>
+                <th>Customer</th>
+                <th>Method</th>
+                <th>Amount</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in payments %}
+            <tr>
+                <td><strong>#{{ p.id }}</strong></td>
+                <td>{% if p.sale %}#{{ p.sale.id }}{% else %}-{% endif %}</td>
+                <td>
+                    {% if p.sale and p.sale.customer %}
+                        {{ p.sale.customer.name }}
+                    {% else %}
+                        Walk-in Customer
+                    {% endif %}
+                </td>
+                <td><span class="badge badge-cat">{{ p.payment_method }}</span></td>
+                <td style="color: #16a34a; font-weight: 600;">৳ {{ p.amount }}</td>
+                <td>{{ p.date|date:"d M, Y H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align: center; color: #64748b;">No customer payments recorded yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

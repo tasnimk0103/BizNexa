@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Suppliers - BizNexa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 12px;
+        align-items: end;
+    }
+    .search-bar {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+    .search-bar input { flex: 1; }
+    @media (max-width: 700px) {
+        .form-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header-bar">
+    <div>
+        <h1>
+            <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            <span>Supplier Management</span>
+        </h1>
+        <p class="header-subtitle">Manage product vendors and wholesale suppliers</p>
+    </div>
+    <div class="header-actions">
+        <a href="{% url 'purchase' %}" class="btn btn-primary">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>
+            <span>Record Purchase</span>
+        </a>
+    </div>
+</div>
+
+<div class="box">
+    <h3 class="box-title">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>Add New Supplier</span>
+    </h3>
+    <form method="POST" class="form-grid">
+        {% csrf_token %}
+        <div>
+            <label>Supplier Name *</label>
+            <input type="text" name="name" placeholder="Supplier / Company Name" required>
+        </div>
+        <div>
+            <label>Phone Number</label>
+            <input type="text" name="phone" placeholder="Phone Number">
+        </div>
+        <button type="submit" class="btn btn-primary">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Add Supplier</span>
+        </button>
+    </form>
+</div>
+
+<div class="box">
+    <h3 class="box-title">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span>All Suppliers</span>
+    </h3>
+    <form method="GET" class="search-bar">
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Search by supplier name or phone...">
+        <button type="submit" class="btn btn-success">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Search</span>
+        </button>
+        <a href="{% url 'supplier' %}" class="btn">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            <span>Reset</span>
+        </a>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Supplier Name</th>
+                <th>Phone</th>
+                <th>Purchases</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in suppliers %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td><strong>{{ s.name }}</strong></td>
+                <td>{{ s.phone|default:"-" }}</td>
+                <td>{{ s.purchase_count }} order{{ s.purchase_count|pluralize }}</td>
+                <td>
+                    <form method="POST" action="{% url 'supplier_delete' s.id %}" onsubmit="return confirm('Delete supplier {{ s.name|escapejs }}?');" style="margin: 0;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger btn-sm" title="Delete supplier">
+                            <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="text-align: center; color: #64748b;">No suppliers added yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
